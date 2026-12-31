@@ -1,0 +1,60 @@
+SQLC          := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0
+GOOSE         := go run github.com/pressly/goose/v3/cmd/goose@v3.30.2
+GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+AIR           := go run github.com/air-verse/air@v1.69.0
+GOVULNCHECK   := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+IMAGE    ?= zeke-api
+LOAD_ENV := set -a; if [ -f .env ]; then . ./.env; fi; set +a;
+
+.PHONY: help dev build test test-short lint fmt vuln generate db-up db-down \
+	migrate-up migrate-down migrate-status migrate-new docker-build
+
+help: ## List targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+dev: ## Run the API with live reload
+	@$(LOAD_ENV) $(AIR)
+
+build: ## Build binaries into bin/
+	go build -trimpath -o bin/ ./cmd/...
+
+test: ## Run all tests (integration tests need Docker)
+	go test -race ./...
+
+test-short: ## Run unit tests only
+	go test -short ./...
+
+lint: ## Run golangci-lint
+	$(GOLANGCI_LINT) run
+
+fmt: ## Format code
+	$(GOLANGCI_LINT) fmt
+
+vuln: ## Check for known vulnerabilities
+	$(GOVULNCHECK) ./...
+
+generate: ## Regenerate sqlc code
+	$(SQLC) generate
+
+db-up: ## Start local Postgres
+	docker compose up -d --wait postgres
+
+db-down: ## Stop local Postgres (data is kept)
+	docker compose down
+
+migrate-up: ## Apply pending migrations
+	@$(LOAD_ENV) go run ./cmd/migrate up
+
+migrate-down: ## Roll back one migration
+	@$(LOAD_ENV) go run ./cmd/migrate down
+
+migrate-status: ## Show migration status
+	@$(LOAD_ENV) go run ./cmd/migrate status
+
+migrate-new: ## Create a migration: make migrate-new name=add_slots
+	@test -n "$(name)" || { echo "usage: make migrate-new name=<name>"; exit 1; }
+	$(GOOSE) -s -dir internal/database/migrations create "$(name)" sql
+
+docker-build: ## Build the production image
+	docker build -t $(IMAGE) .

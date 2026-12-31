@@ -1,0 +1,42 @@
+name: backend
+
+on:
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Check go.mod is tidy
+        run: go mod tidy -diff
+      - name: Check generated code is current
+        run: |
+          make generate
+          changes="$(git status --porcelain -- internal/database/sqlc)"
+          if [ -n "$changes" ]; then echo "$changes"; exit 1; fi
+      - run: make lint
+      - run: make test
+      - run: make vuln
+      - run: make docker-build

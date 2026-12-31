@@ -1,0 +1,16 @@
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Go build and tool output
+/backend/bin/
+/backend/tmp/
+*.test
+*.out

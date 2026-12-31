@@ -1,0 +1,22 @@
+# Local development only; these credentials are not for production.
+name: zeke
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: zeke
+      POSTGRES_PASSWORD: zeke
+      POSTGRES_DB: zeke
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "zeke", "-d", "zeke"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
