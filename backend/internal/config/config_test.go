@@ -59,18 +59,18 @@ func TestLoadValues(t *testing.T) {
 
 func TestLoadInvalid(t *testing.T) {
 	tests := map[string]struct {
-		key, value string
+		key, value, wantErr string
 	}{
-		"missing database URL":  {"DATABASE_URL", ""},
-		"unknown environment":   {"APP_ENV", "staging"},
-		"port out of range":     {"PORT", "70000"},
-		"port not a number":     {"PORT", "http"},
-		"unknown log level":     {"LOG_LEVEL", "loud"},
-		"no connections":        {"DB_MAX_CONNS", "0"},
-		"wildcard origin":       {"CORS_ALLOWED_ORIGINS", "*"},
-		"wildcard subdomain":    {"CORS_ALLOWED_ORIGINS", "https://*.example.com"},
-		"origin with path":      {"CORS_ALLOWED_ORIGINS", "https://example.com/"},
-		"origin without scheme": {"CORS_ALLOWED_ORIGINS", "example.com"},
+		"missing database URL":  {"DATABASE_URL", "", "DATABASE_URL"},
+		"unknown environment":   {"APP_ENV", "staging", "APP_ENV"},
+		"port out of range":     {"PORT", "70000", "PORT"},
+		"port not a number":     {"PORT", "http", `"Port"`},
+		"unknown log level":     {"LOG_LEVEL", "loud", `"LogLevel"`},
+		"no connections":        {"DB_MAX_CONNS", "0", "DB_MAX_CONNS"},
+		"wildcard origin":       {"CORS_ALLOWED_ORIGINS", "*", "CORS_ALLOWED_ORIGINS"},
+		"wildcard subdomain":    {"CORS_ALLOWED_ORIGINS", "https://*.example.com", "CORS_ALLOWED_ORIGINS"},
+		"origin with path":      {"CORS_ALLOWED_ORIGINS", "https://example.com/", "CORS_ALLOWED_ORIGINS"},
+		"origin without scheme": {"CORS_ALLOWED_ORIGINS", "example.com", "CORS_ALLOWED_ORIGINS"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -78,10 +78,9 @@ func TestLoadInvalid(t *testing.T) {
 			t.Setenv(tt.key, tt.value)
 
 			_, err := Load()
-			if err == nil {
-				t.Fatalf("Load accepted %s=%q", tt.key, tt.value)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("Load(%s=%q) = %v, want error mentioning %s", tt.key, tt.value, err, tt.wantErr)
 			}
-			t.Log(strings.TrimSpace(err.Error()))
 		})
 	}
 }

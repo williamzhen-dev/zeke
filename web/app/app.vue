@@ -1,6 +1,6 @@
 <template>
-  <div>
+  <main>
     <NuxtRouteAnnouncer />
-    <NuxtWelcome />
-  </div>
+    <h1>Zeke</h1>
+  </main>
 </template>

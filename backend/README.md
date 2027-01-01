@@ -1,6 +1,6 @@
 # Zeke API
 
-Go + Chi backend for booking appointments with a tattoo artist.
+Go + Chi backend for booking appointments with tattoo artists.
 
 ## Requirements
 
@@ -16,7 +16,7 @@ make migrate-up
 make dev          # http://localhost:8080
 ```
 
-Run `make help` for all targets.
+Run `make check` before pushing, and `make help` for all targets.
 
 ## Configuration
 

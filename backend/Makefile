@@ -3,11 +3,12 @@ GOOSE         := go run github.com/pressly/goose/v3/cmd/goose@v3.30.2
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 AIR           := go run github.com/air-verse/air@v1.69.0
 GOVULNCHECK   := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+DEADCODE      := go run golang.org/x/tools/cmd/deadcode@v0.54.0
 
 IMAGE    ?= zeke-api
 LOAD_ENV := set -a; if [ -f .env ]; then . ./.env; fi; set +a;
 
-.PHONY: help dev build test test-short lint fmt vuln generate db-up db-down \
+.PHONY: help dev build test test-short lint fmt deadcode check vuln generate db-up db-down \
 	migrate-up migrate-down migrate-status migrate-new docker-build
 
 help: ## List targets
@@ -30,6 +31,12 @@ lint: ## Run golangci-lint
 
 fmt: ## Format code
 	$(GOLANGCI_LINT) fmt
+
+deadcode: ## Fail on unreachable functions
+	@out="$$($(DEADCODE) -test ./...)" || exit 1; \
+	if [ -n "$$out" ]; then echo "$$out"; exit 1; fi
+
+check: lint test-short deadcode ## Fast checks to run before finishing a change
 
 vuln: ## Check for known vulnerabilities
 	$(GOVULNCHECK) ./...

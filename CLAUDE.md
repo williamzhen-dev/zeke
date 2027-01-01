@@ -1,3 +1,48 @@
+# Zeke
+
+Appointment booking for tattoo artists: a client sends an inquiry to an artist,
+the artist schedules the appointment, and the system emails notifications and
+reminders.
+
+| Directory  | What                | Check before finishing                 |
+|------------|---------------------|----------------------------------------|
+| `backend/` | Go + Chi + Postgres | `make check` (`make test` needs Docker) |
+| `web/`     | Nuxt 4              | `pnpm check`                           |
+
+## Vocabulary
+
+Use these the same way in the schema, API and UI. There are many artists.
+
+- **client**: submits inquiries
+- **artist**: receives inquiries and schedules
+- **inquiry**: a request, not a booking
+- **appointment**: a scheduled time, created by the artist
+
+## Definition of done
+
+1. Checks pass, plus `make test` if the database changed.
+2. The `code-cleanup` skill has run on feature work.
+3. The README is updated if behaviour changed.
+
+Then stop and summarise. Don't commit unless asked.
+
+## Scope
+
+Build only what the task needs: no speculative options, abstractions or
+compatibility shims. Search for an existing helper before adding one, delete
+what your change makes unused, and justify any new dependency.
+
+## Tests
+
+Cover behaviour and failure paths through public entry points. Each test must be
+able to fail for a real bug: no tests of mocks, getters or the framework, and no
+coverage targets.
+
+## Recurring corrections
+
+Add a lint rule or check if possible; otherwise add one line to the closest
+`CLAUDE.md`.
+
 ## Code Comments
 - Default to no comment. Code shows *how*; comment only to carry *why* — a non-obvious constraint, deliberate deviation, gotcha, or workaround.
 - Never narrate the code ("loop over users", "parse the body"), restate names/types/signatures, or mark block ends.

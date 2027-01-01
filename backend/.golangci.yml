@@ -6,13 +6,21 @@ linters:
     - bodyclose
     - contextcheck
     - errorlint
+    - exhaustive
+    - gocognit
+    - gocritic
     - gosec
     - misspell
+    - modernize
+    - nilerr
     - noctx
+    - nolintlint
     - revive
+    - sloglint
     - sqlclosecheck
     - unconvert
     - unparam
+    - usetesting
 
 formatters:
   enable:

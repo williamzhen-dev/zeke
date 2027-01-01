@@ -1,4 +1,9 @@
 export default defineNuxtConfig({
+  modules: ['@nuxt/eslint'],
+  devtools: { enabled: true },
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true }
+  eslint: {
+    // @antfu/eslint-config registers the plugins; Nuxt only adds its project paths.
+    config: { standalone: false },
+  },
 })
