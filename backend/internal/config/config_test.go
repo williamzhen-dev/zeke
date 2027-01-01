@@ -41,7 +41,7 @@ func TestLoadValues(t *testing.T) {
 	setEnv(t, map[string]string{
 		"APP_ENV":              "production",
 		"LOG_LEVEL":            "debug",
-		"DATABASE_URL":         "postgres://localhost/zeke",
+		"DATABASE_URL":         "postgres://localhost/zeke?sslmode=verify-full",
 		"CORS_ALLOWED_ORIGINS": "http://localhost:3000,https://example.com",
 	})
 

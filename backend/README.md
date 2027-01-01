@@ -24,7 +24,7 @@ The API reads environment variables only; the Makefile loads `.env` for local us
 
 | Variable               | Default       | Notes                                        |
 |------------------------|---------------|----------------------------------------------|
-| `DATABASE_URL`         | required      | Postgres connection string                   |
+| `DATABASE_URL`         | required      | Postgres connection string; see [Database TLS](#database-tls) |
 | `APP_ENV`              | `development` | `production` enables JSON logs and HSTS      |
 | `PORT`                 | `8080`        |                                              |
 | `LOG_LEVEL`            | `info`        | `debug`, `info`, `warn`, `error`             |
@@ -74,4 +74,23 @@ docker run --rm -e DATABASE_URL=... --entrypoint /migrate zeke-api up
 docker run -p 8080:8080 -e DATABASE_URL=... zeke-api
 ```
 
-TLS is expected to terminate at a proxy or platform load balancer in front.
+HTTPS is expected to terminate at a proxy or platform load balancer in front.
+
+### Shutdown
+
+On SIGTERM the API drains requests for up to 25 seconds. Set the host's grace
+period to at least 30 seconds, or it will cut requests off; Docker's default is
+10 (`docker stop -t 30`).
+
+### Database TLS
+
+With `APP_ENV=production`, both binaries refuse to start if `DATABASE_URL` has
+no `sslmode`, or uses `allow` or `prefer`, because those can silently fall back
+to plaintext.
+
+| `sslmode`     | Use when                                                         |
+|---------------|------------------------------------------------------------------|
+| `verify-full` | Recommended. Add `sslrootcert` if the provider has a private CA  |
+| `verify-ca`   | The certificate's hostname can't match                           |
+| `require`     | Last resort: encrypted, but the server's identity isn't checked  |
+| `disable`     | Only over a trusted private network                              |

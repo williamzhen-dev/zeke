@@ -19,10 +19,12 @@ const (
 	readTimeout       = 15 * time.Second
 	// requestTimeout is shorter than writeTimeout so that a timed-out handler
 	// can still send its error response.
-	requestTimeout  = 20 * time.Second
-	writeTimeout    = 30 * time.Second
-	idleTimeout     = 60 * time.Second
-	shutdownTimeout = 15 * time.Second
+	requestTimeout = 20 * time.Second
+	writeTimeout   = 30 * time.Second
+	idleTimeout    = 60 * time.Second
+	// Must exceed requestTimeout but stay under the host's kill grace period
+	// (30s by default on Kubernetes).
+	shutdownTimeout = 25 * time.Second
 )
 
 // New returns a configured but not yet listening server.

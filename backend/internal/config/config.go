@@ -40,10 +40,7 @@ func Load() (Config, error) {
 }
 
 func (c Config) validate() error {
-	var errs []error
-	if c.AppEnv != Development && c.AppEnv != Production {
-		errs = append(errs, fmt.Errorf("APP_ENV must be %q or %q, got %q", Development, Production, c.AppEnv))
-	}
+	errs := []error{validateAppEnv(c.AppEnv), validateDatabaseURL(c.AppEnv, c.DatabaseURL)}
 	if c.Port < 1 || c.Port > 65535 {
 		errs = append(errs, fmt.Errorf("PORT must be between 1 and 65535, got %d", c.Port))
 	}
@@ -56,6 +53,13 @@ func (c Config) validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func validateAppEnv(appEnv string) error {
+	if appEnv != Development && appEnv != Production {
+		return fmt.Errorf("APP_ENV must be %q or %q, got %q", Development, Production, appEnv)
+	}
+	return nil
 }
 
 // validOrigin accepts only an exact scheme://host[:port]; wildcards are rejected.

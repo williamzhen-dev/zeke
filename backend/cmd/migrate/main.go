@@ -12,6 +12,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
 
+	"zeke/backend/internal/config"
 	"zeke/backend/internal/database"
 )
 
@@ -28,9 +29,9 @@ func run(args []string) (err error) {
 	if len(args) != 1 {
 		return errors.New(usage)
 	}
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		return errors.New("DATABASE_URL is required")
+	url, err := config.LoadDatabaseURL()
+	if err != nil {
+		return err
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

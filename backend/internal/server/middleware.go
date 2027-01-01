@@ -20,28 +20,35 @@ func logRequests(logger *slog.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+			aborted := true
+			defer func() { //nolint:contextcheck // every call below uses the request context
+				status := ww.Status()
+				if status == 0 && !aborted {
+					status = http.StatusOK
+				}
+				route := chi.RouteContext(r.Context()).RoutePattern()
+				if route == "" {
+					route = "unmatched"
+				}
+				level := slog.LevelInfo
+				if aborted || status >= http.StatusInternalServerError {
+					level = slog.LevelError
+				}
+				attrs := []slog.Attr{
+					slog.String("request_id", httpx.RequestIDFrom(r.Context())),
+					slog.String("method", r.Method),
+					slog.String("route", route),
+					slog.Int("status", status),
+					slog.Duration("duration", time.Since(start)),
+					slog.Int("bytes", ww.BytesWritten()),
+				}
+				if aborted {
+					attrs = append(attrs, slog.Bool("aborted", true))
+				}
+				logger.LogAttrs(r.Context(), level, "request", attrs...)
+			}()
 			next.ServeHTTP(ww, r)
-
-			status := ww.Status()
-			if status == 0 {
-				status = http.StatusOK
-			}
-			route := chi.RouteContext(r.Context()).RoutePattern()
-			if route == "" {
-				route = "unmatched"
-			}
-			level := slog.LevelInfo
-			if status >= http.StatusInternalServerError {
-				level = slog.LevelError
-			}
-			logger.LogAttrs(r.Context(), level, "request",
-				slog.String("request_id", httpx.RequestIDFrom(r.Context())),
-				slog.String("method", r.Method),
-				slog.String("route", route),
-				slog.Int("status", status),
-				slog.Duration("duration", time.Since(start)),
-				slog.Int("bytes", ww.BytesWritten()),
-			)
+			aborted = false
 		})
 	}
 }
@@ -61,9 +68,9 @@ func recoverPanics(logger *slog.Logger) func(http.Handler) http.Handler {
 					"panic", v,
 					"stack", string(debug.Stack()),
 					"request_id", httpx.RequestIDFrom(r.Context()))
-				// Don't append an error body to a response already under way.
+				// Returning normally would make a partial response look complete.
 				if ww, ok := w.(middleware.WrapResponseWriter); ok && ww.Status() != 0 {
-					return
+					panic(http.ErrAbortHandler)
 				}
 				httpx.WriteProblem(w, r, http.StatusInternalServerError, "")
 			}()

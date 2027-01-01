@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -131,6 +132,37 @@ func TestPanicIsRecoveredAndLogged(t *testing.T) {
 	}
 }
 
+func TestPanicMidResponseAbortsConnection(t *testing.T) {
+	var logs bytes.Buffer
+	r := NewRouter(config.Config{}, slog.New(slog.NewJSONHandler(&logs, nil)), fakePinger{})
+	r.Get("/partial", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, strings.Repeat("row\n", 2000))
+		panic("kaboom")
+	})
+	ts := httptest.NewServer(r)
+	defer ts.Close()
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, ts.URL+"/partial", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := ts.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if _, err := io.ReadAll(res.Body); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Errorf("read error = %v, want unexpected EOF", err)
+	}
+
+	ts.Close()
+	for _, want := range []string{"kaboom", `"msg":"request"`, `"route":"/partial"`, `"aborted":true`} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("log is missing %s: %s", want, logs.String())
+		}
+	}
+}
+
 // chi's Timeout also writes a status once the handler returns; it must not
 // disturb the problem response the handler adapter has already sent.
 func TestTimeoutReturnsProblem(t *testing.T) {
@@ -146,6 +178,12 @@ func TestTimeoutReturnsProblem(t *testing.T) {
 
 	if rec.Code != http.StatusGatewayTimeout || !strings.Contains(rec.Body.String(), "request timed out") {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestShutdownOutlastsRequests(t *testing.T) {
+	if shutdownTimeout <= requestTimeout {
+		t.Errorf("shutdownTimeout %v must exceed requestTimeout %v", shutdownTimeout, requestTimeout)
 	}
 }
 

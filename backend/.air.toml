@@ -8,7 +8,7 @@ include_ext = ["go", "sql"]
 exclude_dir = ["bin", "tmp"]
 exclude_regex = ["_test\\.go$"]
 send_interrupt = true
-kill_delay = "16s"
+kill_delay = "26s"
 
 [misc]
 clean_on_exit = true
