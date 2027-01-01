@@ -26,6 +26,14 @@ Use these the same way in the schema, API and UI. There are many artists.
 
 Then stop and summarise. Don't commit unless asked.
 
+## GitHub
+
+- `main` changes only through a squash-merged PR with CI green. Never push to it.
+- Work is tracked in issues. Use the `github-issue` skill for issues and
+  `github-pr` for branches, commits, PRs and merges.
+- Renaming a CI job means updating `.github/rulesets/main.json` and the ruleset
+  on GitHub, or every PR is blocked.
+
 ## Scope
 
 Build only what the task needs: no speculative options, abstractions or

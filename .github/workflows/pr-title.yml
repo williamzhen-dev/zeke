@@ -1,0 +1,22 @@
+name: pr-title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the title, which becomes the commit subject on main
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|refactor|perf|docs|test|ci|chore)(\((backend|web)\))?!?: [^ ].*[^. ]$'
+          if [[ ! $TITLE =~ $pattern ]] || ((${#TITLE} > 72)); then
+            echo "::error::Use '<type>(backend|web)?: <summary>', at most 72 characters, no trailing period. Types: feat fix refactor perf docs test ci chore."
+            exit 1
+          fi

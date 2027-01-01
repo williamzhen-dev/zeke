@@ -1,8 +1,8 @@
 name: backend
 
 on:
+  # No path filter: a required check that never starts blocks the merge forever.
   pull_request:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
     paths: ["backend/**", ".github/workflows/backend.yml"]
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

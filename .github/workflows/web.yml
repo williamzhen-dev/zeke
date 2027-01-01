@@ -1,8 +1,8 @@
 name: web
 
 on:
+  # No path filter: a required check that never starts blocks the merge forever.
   pull_request:
-    paths: ["web/**", ".github/workflows/web.yml"]
   push:
     branches: [main]
     paths: ["web/**", ".github/workflows/web.yml"]
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
