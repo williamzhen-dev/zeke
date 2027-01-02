@@ -1,4 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreDependencies": ["vue-tsc"]
+  "entry": ["app/components/ui/**/*.{ts,vue}", "app/lib/utils.ts"],
+  "ignoreDependencies": ["vue-tsc", "@lucide/vue"]
 }
