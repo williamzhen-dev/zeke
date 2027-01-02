@@ -10,6 +10,8 @@
 - Validate forms with Regle and a Zod schema from `app/schemas/`; use
   `FormInput` for fields and `useSubmit` for the request.
 - Add UI components with `pnpm dlx shadcn-vue@latest add <name>`.
+- The content security policy (`nuxt-security`) blocks other origins and `eval`.
+  Tests don't enforce it, so check new scripts or libraries in a browser.
 - Component tests use `mountSuspended` from `@nuxt/test-utils/runtime`. Test
   behaviour a user would notice, starting with the inquiry form and scheduling
   flow.

@@ -16,6 +16,11 @@ pnpm dev     # http://localhost:3000
 The app forwards `/api/v1/**` to the API at `http://localhost:8080`. Set
 `NUXT_API_BASE` to point it elsewhere.
 
+[`nuxt-security`](https://nuxt-security.vercel.app) sets the security headers.
+The content security policy blocks requests to other origins and `eval`, and
+request bodies over 1 MB are rejected. In production, HSTS covers every
+subdomain of the site's host.
+
 ## Checks
 
 | Command          | Does                                              |

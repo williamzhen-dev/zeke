@@ -26,6 +26,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "nuxt": "^4.7.1",
+    "nuxt-security": "^2.7.0",
     "ofetch": "^1.5.1",
     "reka-ui": "^2.13.2",
     "shadcn-nuxt": "2.9.0",
