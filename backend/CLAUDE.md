@@ -22,7 +22,10 @@ sends and cross-artist access.
 
 ## Code
 
-- Features go in `internal/<feature>/` and mount in `internal/server/routes.go`.
+- Features go in `internal/<feature>/`; `internal/auth` is the example. Each
+  exposes `Routes`, passed to the server in `cmd/api`.
+- Protect artist endpoints with `auth.RequireArtist` and read the caller with
+  `auth.ArtistFrom`.
 - Queue email through the outbox; `email.Worker` sends it.
 - Handlers use `httpx.Handler`, `DecodeJSON`, `WriteJSON` and `httpx.Error`.
   Never expose internal errors. Pass the request context to every database and
@@ -39,5 +42,3 @@ sends and cross-artist access.
 - Table-driven with `map[string]struct`, standard library only.
 - Query tests use real Postgres from `internal/database/dbtest`, which skips
   them under `-short`.
-- `make deadcode` counts tests as callers only because `httpx.DecodeJSON` has no
-  endpoint yet. Drop its `-test` flag when the first one uses it.

@@ -2,6 +2,8 @@ package auth_test
 
 import (
 	"fmt"
+	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +19,8 @@ import (
 	"zeke/backend/internal/email"
 )
 
+var requestID = regexp.MustCompile(`"request_id":"[^"]*"`)
+
 func TestAuth(t *testing.T) {
 	url := dbtest.Start(t)
 	dbtest.Migrate(t, url)
@@ -27,11 +31,17 @@ func TestAuth(t *testing.T) {
 	t.Cleanup(pool.Close)
 
 	tests := map[string]func(*testing.T, *pgxpool.Pool){
-		"invite":                      testInvite,
-		"email retries then gives up": testEmailRetries,
-		"workers share the queue":     testConcurrentWorkers,
-		"logs hold no secrets":        testLogsHoldNoSecrets,
-		"invalid artists":             testCreateArtist,
+		"invite to logout":               testFullFlow,
+		"unknown accounts look the same": testNoAccountDisclosure,
+		"links expire and work once":     testLinks,
+		"sessions expire":                testSessionExpiry,
+		"password rule":                  testPasswordRule,
+		"cross-origin requests":          testCrossOrigin,
+		"production cookie":              testProductionCookie,
+		"email retries then gives up":    testEmailRetries,
+		"workers share the queue":        testConcurrentWorkers,
+		"logs hold no secrets":           testLogsHoldNoSecrets,
+		"invalid artists":                testCreateArtist,
 	}
 	// Subtests share one database, so they run one at a time.
 	for name, test := range tests {
@@ -39,22 +49,163 @@ func TestAuth(t *testing.T) {
 	}
 }
 
-func testInvite(t *testing.T, pool *pgxpool.Pool) {
-	h := newHarness(t, pool)
-	h.createArtist("  Ann@Example.com ")
-
-	h.deliveredToken()
-
-	if to := h.mail.sent[0].To; to != address {
-		t.Errorf("invite went to %q", to)
+func testFullFlow(t *testing.T, pool *pgxpool.Pool) {
+	h := newHarness(t, pool, false)
+	artist := h.createArtist("  Ann@Example.com ")
+	h.expect(h.setPassword(h.deliveredToken(), passphrase), http.StatusNoContent)
+	if sent := h.deliver(); len(sent) != 1 || !strings.Contains(sent[0].Subject, "changed") || sent[0].To != address {
+		t.Fatalf("confirmation = %+v", sent)
 	}
-	if again := h.deliver(); len(again) != 0 {
-		t.Errorf("sent again: %v", again)
+
+	rec := h.login("ANN@example.com", passphrase)
+	h.expect(rec, http.StatusOK)
+	cookie := rec.Result().Cookies()[0]
+	if cookie.Name != "session" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" {
+		t.Errorf("cookie = %v", cookie)
+	}
+	me := h.do(request{method: http.MethodGet, path: "me", cookie: cookie})
+	h.expect(me, http.StatusOK)
+	if want := fmt.Sprintf(`{"id":%q,"name":"Ann","email":%q}`, artist.ID, address); me.Body.String() != want {
+		t.Errorf("me = %s, want %s", me.Body, want)
+	}
+
+	out := h.do(request{path: "logout", cookie: cookie})
+	h.expect(out, http.StatusNoContent)
+	if cleared := out.Result().Cookies()[0]; cleared.MaxAge >= 0 {
+		t.Errorf("logout kept the cookie: %v", cleared)
+	}
+	if got := h.me(cookie); got != http.StatusUnauthorized {
+		t.Errorf("me after logout = %d", got)
+	}
+}
+
+func testNoAccountDisclosure(t *testing.T, pool *pgxpool.Pool) {
+	h := newHarness(t, pool, false)
+	h.activeArtist()
+	h.createArtist("pending@example.com")
+	h.deliver()
+
+	var bodies []string
+	durations := map[string]time.Duration{}
+	for _, email := range []string{address, "pending@example.com", "nobody@example.com"} {
+		start := time.Now()
+		rec := h.login(email, "wrong wrong wrong")
+		durations[email] = time.Since(start)
+		h.expect(rec, http.StatusUnauthorized)
+		bodies = append(bodies, requestID.ReplaceAllString(rec.Body.String(), ""))
+	}
+	if len(slices.Compact(bodies)) != 1 {
+		t.Errorf("responses differ: %q", bodies)
+	}
+	// An unknown address must cost a password hash too.
+	for email, took := range durations {
+		if took < durations[address]/3 {
+			t.Errorf("%s rejected in %v, against %v for a wrong password", email, took, durations[address])
+		}
+	}
+}
+
+func testLinks(t *testing.T, pool *pgxpool.Pool) {
+	h := newHarness(t, pool, false)
+	h.createArtist(address)
+	expired := h.deliveredToken()
+	h.advance(7*24*time.Hour + time.Minute)
+	h.expect(h.setPassword(expired, passphrase), http.StatusBadRequest)
+	h.expect(h.setPassword("made-up", passphrase), http.StatusBadRequest)
+
+	h.createArtist("bo@example.com")
+	token := h.deliveredToken()
+
+	codes := make([]int, 2)
+	var wg sync.WaitGroup
+	for i := range codes {
+		wg.Go(func() { codes[i] = h.setPassword(token, passphrase).Code })
+	}
+	wg.Wait()
+	slices.Sort(codes)
+	if want := []int{http.StatusNoContent, http.StatusBadRequest}; !slices.Equal(codes, want) {
+		t.Errorf("simultaneous uses = %v, want %v", codes, want)
+	}
+}
+
+func testSessionExpiry(t *testing.T, pool *pgxpool.Pool) {
+	h := newHarness(t, pool, false)
+	h.activeArtist()
+
+	idle := h.session()
+	h.advance(7*24*time.Hour + time.Minute)
+	if got := h.me(idle); got != http.StatusUnauthorized {
+		t.Errorf("after a week idle: %d", got)
+	}
+
+	active := h.session()
+	for day := 6; day < 30; day += 6 {
+		h.advance(6 * 24 * time.Hour)
+		if got := h.me(active); got != http.StatusOK {
+			t.Fatalf("day %d of use: %d", day, got)
+		}
+	}
+	h.advance(6*24*time.Hour + time.Minute)
+	if got := h.me(active); got != http.StatusUnauthorized {
+		t.Errorf("past 30 days: %d", got)
+	}
+}
+
+func testPasswordRule(t *testing.T, pool *pgxpool.Pool) {
+	h := newHarness(t, pool, false)
+	h.createArtist(address)
+	token := h.deliveredToken()
+
+	for name, password := range map[string]string{
+		"14 characters":  strings.Repeat("é", 14),
+		"129 characters": strings.Repeat("a", 129),
+		"leaked":         leaked,
+	} {
+		rec := h.setPassword(token, password)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+
+	// An outage of the leak check must not block anyone.
+	h.leakCheck.Store(false)
+	h.expect(h.setPassword(token, leaked), http.StatusNoContent)
+}
+
+func testCrossOrigin(t *testing.T, pool *pgxpool.Pool) {
+	h := newHarness(t, pool, false)
+	tests := map[string]struct {
+		headers map[string]string
+		want    int
+	}{
+		"other site":   {map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}, http.StatusForbidden},
+		"other origin": {map[string]string{"Origin": "https://evil.example"}, http.StatusForbidden},
+		"web app":      {map[string]string{"Origin": webURL}, http.StatusNoContent},
+		"same origin":  {map[string]string{"Sec-Fetch-Site": "same-origin"}, http.StatusNoContent},
+	}
+	for name, tt := range tests {
+		if rec := h.do(request{path: "logout", headers: tt.headers}); rec.Code != tt.want {
+			t.Errorf("%s: %d, want %d", name, rec.Code, tt.want)
+		}
+	}
+}
+
+func testProductionCookie(t *testing.T, pool *pgxpool.Pool) {
+	h := newHarness(t, pool, true)
+	h.activeArtist()
+
+	cookie := h.session()
+
+	if cookie.Name != "__Host-session" || !cookie.Secure || !cookie.HttpOnly || cookie.Domain != "" {
+		t.Errorf("cookie = %v", cookie)
+	}
+	if got := h.me(cookie); got != http.StatusOK {
+		t.Errorf("me = %d", got)
 	}
 }
 
 func testEmailRetries(t *testing.T, pool *pgxpool.Pool) {
-	h := newHarness(t, pool)
+	h := newHarness(t, pool, false)
 	h.createArtist(address)
 	h.mail.fail = true
 	h.deliver()
@@ -83,7 +234,7 @@ func testEmailRetries(t *testing.T, pool *pgxpool.Pool) {
 }
 
 func testConcurrentWorkers(t *testing.T, pool *pgxpool.Pool) {
-	h := newHarness(t, pool)
+	h := newHarness(t, pool, false)
 	var want []string
 	for i := range 10 {
 		want = append(want, fmt.Sprintf("n%d@example.com", i))
@@ -121,19 +272,23 @@ func testConcurrentWorkers(t *testing.T, pool *pgxpool.Pool) {
 }
 
 func testLogsHoldNoSecrets(t *testing.T, pool *pgxpool.Pool) {
-	h := newHarness(t, pool)
+	h := newHarness(t, pool, false)
 	h.createArtist(address)
 	h.mail.fail = true
 	h.deliver()
 	h.mail.fail = false
 	h.advance(2 * time.Minute)
 	token := h.deliveredToken()
+	h.leakCheck.Store(false)
+	h.expect(h.setPassword(token, passphrase), http.StatusNoContent)
+	cookie := h.session()
+	h.expect(h.login(address, "wrong wrong wrong"), http.StatusUnauthorized)
 
 	logs := h.logs.String()
-	if !strings.Contains(logs, "email failed") {
+	if !strings.Contains(logs, "email failed") || !strings.Contains(logs, "leak check skipped") {
 		t.Fatalf("expected events are missing: %s", logs)
 	}
-	for _, secret := range []string{address, token} {
+	for _, secret := range []string{address, passphrase, token, cookie.Value} {
 		if strings.Contains(logs, secret) {
 			t.Errorf("logs contain %q", secret)
 		}
@@ -141,7 +296,7 @@ func testLogsHoldNoSecrets(t *testing.T, pool *pgxpool.Pool) {
 }
 
 func testCreateArtist(t *testing.T, pool *pgxpool.Pool) {
-	h := newHarness(t, pool)
+	h := newHarness(t, pool, false)
 	h.createArtist(address)
 	tests := map[string]struct{ name, email string }{
 		"duplicate":    {"Ann", "ANN@example.com"},

@@ -13,8 +13,8 @@ import (
 	"zeke/backend/internal/httpx"
 )
 
-// NewRouter builds the API's handler tree.
-func NewRouter(cfg config.Config, logger *slog.Logger, db Pinger) *chi.Mux {
+// NewRouter builds the API's handler tree, with features mounted under /api/v1.
+func NewRouter(cfg config.Config, logger *slog.Logger, db Pinger, features ...func(chi.Router)) *chi.Mux {
 	r := chi.NewRouter()
 
 	r.Use(
@@ -49,8 +49,10 @@ func NewRouter(cfg config.Config, logger *slog.Logger, db Pinger) *chi.Mux {
 	r.Get("/healthz", healthz(logger))
 	r.Get("/readyz", readyz(logger, db))
 
-	r.Route("/api/v1", func(_ chi.Router) {
-		// Feature routers are mounted here.
+	r.Route("/api/v1", func(api chi.Router) {
+		for _, mount := range features {
+			mount(api)
+		}
 	})
 
 	return r

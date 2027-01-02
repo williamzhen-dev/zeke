@@ -52,7 +52,9 @@ func run() error {
 		return err
 	}
 	queries := sqlc.New(pool)
-	accounts := auth.New(auth.Options{Pool: pool, WebURL: cfg.WebURL})
+	accounts := auth.New(auth.Options{
+		Pool: pool, Logger: logger, WebURL: cfg.WebURL, Production: cfg.AppEnv == config.Production,
+	})
 	worker := &email.Worker{
 		Outbox: queries, Compose: accounts.ComposeEmail, Sender: sender, Logger: logger, Now: time.Now,
 	}
@@ -64,7 +66,7 @@ func run() error {
 	defer cancel()
 	background.Go(func() { worker.Run(ctx) })
 
-	return server.Run(ctx, logger, server.New(cfg, logger, queries))
+	return server.Run(ctx, logger, server.New(cfg, logger, queries, accounts.Routes))
 }
 
 func newLogger(w io.Writer, cfg config.Config) *slog.Logger {

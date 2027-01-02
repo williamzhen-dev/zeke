@@ -11,9 +11,11 @@ import (
 )
 
 const (
-	kindPasswordSetup = "password_setup"
-	setupLinkTTL      = 7 * 24 * time.Hour
+	kindPasswordSetup   = "password_setup"
+	kindPasswordChanged = "password_changed"
 )
+
+const setupLinkTTL = 7 * 24 * time.Hour
 
 // ComposeEmail builds a queued email, creating its one-time link if it has one.
 func (s *Service) ComposeEmail(ctx context.Context, kind string, artistID uuid.UUID) (email.Message, error) {
@@ -32,6 +34,10 @@ func (s *Service) ComposeEmail(ctx context.Context, kind string, artistID uuid.U
 		body = fmt.Sprintf("An account has been created for you. Set your password here:\n\n%s\n\n"+
 			"The link works once and expires in 7 days. After that, request a new one at %s/forgot-password",
 			link, s.webURL)
+	case kindPasswordChanged:
+		subject = "Your Zeke password was changed"
+		body = fmt.Sprintf("Your password was just changed. If this wasn't you, reset it now:\n\n%s/forgot-password",
+			s.webURL)
 	default:
 		return email.Message{}, fmt.Errorf("unknown email kind %q", kind)
 	}
