@@ -9,30 +9,17 @@ import (
 	"testing"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"zeke/backend/internal/config"
 	"zeke/backend/internal/database"
+	"zeke/backend/internal/database/dbtest"
 	"zeke/backend/internal/database/sqlc"
 	"zeke/backend/internal/server"
 )
 
 func TestPostgres(t *testing.T) {
-	if testing.Short() {
-		t.Skip("needs Docker")
-	}
+	url := dbtest.Start(t)
 	ctx := context.Background()
-
-	container, err := postgres.Run(ctx, "postgres:18", postgres.BasicWaitStrategies())
-	testcontainers.CleanupContainer(t, container)
-	if err != nil {
-		t.Fatal(err)
-	}
-	url, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	t.Run("migrations are reversible", func(t *testing.T) {
 		db, err := sql.Open("pgx", url)

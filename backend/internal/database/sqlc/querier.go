@@ -6,10 +6,40 @@ package sqlc
 
 import (
 	"context"
+	"time"
+
+	"uuid"
 )
 
 type Querier interface {
+	// Pushing next_attempt_at out leases the row while it is sent.
+	ClaimEmail(ctx context.Context, arg ClaimEmailParams) (ClaimEmailRow, error)
+	ClearRateLimit(ctx context.Context, key []byte) error
+	// Deleting is what makes a link single-use under concurrent requests.
+	ConsumePasswordToken(ctx context.Context, arg ConsumePasswordTokenParams) (uuid.UUID, error)
+	CreateArtist(ctx context.Context, arg CreateArtistParams) (Artist, error)
+	CreatePasswordToken(ctx context.Context, arg CreatePasswordTokenParams) error
+	// Inserts nothing if the password changed after it was verified. The row lock
+	// makes a concurrent password change wait, or be seen.
+	CreateSession(ctx context.Context, arg CreateSessionParams) (int64, error)
+	DeleteArtistPasswordTokens(ctx context.Context, artistID uuid.UUID) error
+	DeleteArtistSessions(ctx context.Context, artistID uuid.UUID) error
+	DeleteExpiredPasswordTokens(ctx context.Context, now time.Time) error
+	DeleteExpiredRateLimits(ctx context.Context, now time.Time) error
+	DeleteExpiredSessions(ctx context.Context, arg DeleteExpiredSessionsParams) error
+	DeleteSession(ctx context.Context, tokenHash []byte) error
+	EnqueueEmail(ctx context.Context, arg EnqueueEmailParams) error
+	// One statement whether or not the address has an account.
+	EnqueueEmailByAddress(ctx context.Context, arg EnqueueEmailByAddressParams) error
+	GetArtist(ctx context.Context, id uuid.UUID) (Artist, error)
+	GetArtistByEmail(ctx context.Context, email string) (Artist, error)
+	HitRateLimit(ctx context.Context, arg HitRateLimitParams) (HitRateLimitRow, error)
+	MarkEmailFailed(ctx context.Context, arg MarkEmailFailedParams) error
+	MarkEmailSent(ctx context.Context, arg MarkEmailSentParams) error
 	Ping(ctx context.Context) (int32, error)
+	RetryEmail(ctx context.Context, arg RetryEmailParams) error
+	SetArtistPassword(ctx context.Context, arg SetArtistPasswordParams) error
+	TouchSession(ctx context.Context, arg TouchSessionParams) (TouchSessionRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

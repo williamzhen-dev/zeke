@@ -3,3 +3,48 @@
 //   sqlc v1.32.0
 
 package sqlc
+
+import (
+	"time"
+
+	"uuid"
+)
+
+type Artist struct {
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	Email        string    `json:"email"`
+	PasswordHash *string   `json:"password_hash"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type EmailOutbox struct {
+	ID            int64      `json:"id"`
+	Kind          string     `json:"kind"`
+	ArtistID      uuid.UUID  `json:"artist_id"`
+	Attempts      int32      `json:"attempts"`
+	NextAttemptAt time.Time  `json:"next_attempt_at"`
+	SentAt        *time.Time `json:"sent_at"`
+	FailedAt      *time.Time `json:"failed_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+}
+
+type PasswordToken struct {
+	TokenHash []byte    `json:"token_hash"`
+	ArtistID  uuid.UUID `json:"artist_id"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+type RateLimit struct {
+	Key       []byte    `json:"key"`
+	Hits      int32     `json:"hits"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+type Session struct {
+	TokenHash  []byte    `json:"token_hash"`
+	ArtistID   uuid.UUID `json:"artist_id"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+}

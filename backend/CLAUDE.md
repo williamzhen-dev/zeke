@@ -36,7 +36,7 @@ sends and cross-artist access.
 ## Tests
 
 - Table-driven with `map[string]struct`, standard library only.
-- Query tests use real Postgres, following `internal/database/database_test.go`,
-  and skip under `-short`.
+- Query tests use real Postgres from `internal/database/dbtest`, which skips
+  them under `-short`.
 - `make deadcode` counts tests as callers only because `httpx.DecodeJSON` has no
   endpoint yet. Drop its `-test` flag when the first one uses it.
