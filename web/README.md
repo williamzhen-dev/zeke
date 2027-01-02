@@ -13,6 +13,9 @@ pnpm install
 pnpm dev     # http://localhost:3000
 ```
 
+The app forwards `/api/v1/**` to the API at `http://localhost:8080`. Set
+`NUXT_API_BASE` to point it elsewhere.
+
 ## Checks
 
 | Command          | Does                                              |
