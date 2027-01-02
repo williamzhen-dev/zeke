@@ -24,7 +24,11 @@ func TestDatabaseTLS(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			setEnv(t, map[string]string{"APP_ENV": tt.appEnv, "DATABASE_URL": tt.url})
+			setEnv(t, map[string]string{
+				"APP_ENV": tt.appEnv, "DATABASE_URL": tt.url,
+				"WEB_URL": "https://zeke.example.com", "EMAIL_FROM": "no-reply@example.com",
+				"SMTP_USERNAME": "resend", "SMTP_PASSWORD": "key",
+			})
 
 			_, loadErr := Load()
 			_, urlErr := LoadDatabaseURL()

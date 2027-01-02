@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/mail"
 	"net/url"
 	"strings"
 
@@ -25,6 +26,13 @@ type Config struct {
 	DatabaseURL        string     `env:"DATABASE_URL,required,notEmpty"`
 	DBMaxConns         int32      `env:"DB_MAX_CONNS" envDefault:"10"`
 	CORSAllowedOrigins []string   `env:"CORS_ALLOWED_ORIGINS" envSeparator:","`
+	// WebURL is the web app's origin, used in emailed links.
+	WebURL       string `env:"WEB_URL" envDefault:"http://localhost:3000"`
+	EmailFrom    string `env:"EMAIL_FROM" envDefault:"Zeke <no-reply@localhost>"`
+	SMTPHost     string `env:"SMTP_HOST" envDefault:"localhost"`
+	SMTPPort     int    `env:"SMTP_PORT" envDefault:"1026"`
+	SMTPUsername string `env:"SMTP_USERNAME"`
+	SMTPPassword string `env:"SMTP_PASSWORD"`
 }
 
 // Load reads the configuration from the process environment.
@@ -52,7 +60,39 @@ func (c Config) validate() error {
 			errs = append(errs, fmt.Errorf("CORS_ALLOWED_ORIGINS: %q is not an origin such as https://example.com", origin))
 		}
 	}
+	errs = append(errs, c.validateEmail()...)
 	return errors.Join(errs...)
+}
+
+func (c Config) validateEmail() []error {
+	var errs []error
+	if !validOrigin(c.WebURL) {
+		errs = append(errs, fmt.Errorf("WEB_URL: %q is not an origin such as https://example.com", c.WebURL))
+	}
+	from, fromErr := mail.ParseAddress(c.EmailFrom)
+	if fromErr != nil {
+		errs = append(errs, fmt.Errorf("EMAIL_FROM: %q is not an email address", c.EmailFrom))
+	}
+	if c.SMTPPort < 1 || c.SMTPPort > 65535 {
+		errs = append(errs, fmt.Errorf("SMTP_PORT must be between 1 and 65535, got %d", c.SMTPPort))
+	}
+	if (c.SMTPUsername == "") != (c.SMTPPassword == "") {
+		errs = append(errs, errors.New("SMTP_USERNAME and SMTP_PASSWORD must be set together"))
+	}
+	if c.AppEnv != Production {
+		return errs
+	}
+	if !strings.HasPrefix(c.WebURL, "https://") {
+		errs = append(errs, errors.New("WEB_URL must use https in production"))
+	}
+	if fromErr == nil && strings.HasSuffix(from.Address, "@localhost") {
+		errs = append(errs, errors.New("EMAIL_FROM must be set in production"))
+	}
+	// Credentials are also what make the sender insist on TLS.
+	if c.SMTPUsername == "" {
+		errs = append(errs, errors.New("SMTP_USERNAME and SMTP_PASSWORD are required in production"))
+	}
+	return errs
 }
 
 func validateAppEnv(appEnv string) error {

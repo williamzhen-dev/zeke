@@ -9,7 +9,7 @@ IMAGE    ?= zeke-api
 LOAD_ENV := set -a; if [ -f .env ]; then . ./.env; fi; set +a;
 
 .PHONY: help dev build test test-short lint fmt deadcode check vuln generate db-up db-down \
-	migrate-up migrate-down migrate-status migrate-new docker-build
+	migrate-up migrate-down migrate-status migrate-new artist-create docker-build
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -44,10 +44,10 @@ vuln: ## Check for known vulnerabilities
 generate: ## Regenerate sqlc code
 	$(SQLC) generate
 
-db-up: ## Start local Postgres
-	docker compose up -d --wait postgres
+db-up: ## Start local Postgres and the mail catcher
+	docker compose up -d --wait
 
-db-down: ## Stop local Postgres (data is kept)
+db-down: ## Stop local services (data is kept)
 	docker compose down
 
 migrate-up: ## Apply pending migrations
@@ -62,6 +62,10 @@ migrate-status: ## Show migration status
 migrate-new: ## Create a migration: make migrate-new name=add_slots
 	@test -n "$(name)" || { echo "usage: make migrate-new name=<name>"; exit 1; }
 	$(GOOSE) -s -dir internal/database/migrations create "$(name)" sql
+
+artist-create: ## Invite an artist: make artist-create name="Ann Lee" email=ann@example.com
+	@test -n "$$name" -a -n "$$email" || { echo 'usage: make artist-create name="<name>" email=<email>'; exit 1; }
+	@$(LOAD_ENV) go run ./cmd/artist create "$$name" "$$email"
 
 docker-build: ## Build the production image
 	docker build -t $(IMAGE) .

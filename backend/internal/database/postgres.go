@@ -1,4 +1,5 @@
-// Package database owns the Postgres connection pool and schema migrations.
+// Package database owns the Postgres connection pool, transactions and schema
+// migrations.
 package database
 
 import (
@@ -6,7 +7,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"zeke/backend/internal/database/sqlc"
 )
 
 const (
@@ -43,4 +47,11 @@ func NewPool(ctx context.Context, url string, maxConns int32) (*pgxpool.Pool, er
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
 	return pool, nil
+}
+
+// InTx runs fn in a transaction, committing only if fn returns nil.
+func InTx(ctx context.Context, pool *pgxpool.Pool, fn func(q *sqlc.Queries) error) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		return fn(sqlc.New(tx))
+	})
 }
