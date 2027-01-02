@@ -20,10 +20,8 @@ only way this skill may change sqlc output.
 
 ## The pass
 
-1. **Unused code.** In `backend/`, run
-   `go run golang.org/x/tools/cmd/deadcode@v0.54.0 ./...` (without `-test`, so
-   code reached only by tests shows up). In `web/`, run `pnpm knip`. Remove what
-   the diff added or orphaned.
+1. **Unused code.** In `backend/`, run `make deadcode`; in `web/`, run
+   `pnpm knip`. Remove what the diff added or orphaned.
 2. **Needless structure.** Inline single-use wrappers, drop options and
    parameters nothing varies, and replace new helpers that duplicate an existing
    one.
@@ -37,8 +35,6 @@ only way this skill may change sqlc output.
 ## Keep
 
 - sqlc's `emit_interface` and the generated `Querier`, kept for future use.
-- `httpx.DecodeJSON`, `decodeError` and `NewError` until the first write
-  endpoint uses them.
 
 ## Report
 

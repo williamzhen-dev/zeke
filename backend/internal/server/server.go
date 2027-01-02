@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"zeke/backend/internal/config"
 )
 
@@ -28,10 +30,10 @@ const (
 )
 
 // New returns a configured but not yet listening server.
-func New(cfg config.Config, logger *slog.Logger, db Pinger) *http.Server {
+func New(cfg config.Config, logger *slog.Logger, db Pinger, features ...func(chi.Router)) *http.Server {
 	return &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.Port)),
-		Handler:           NewRouter(cfg, logger, db),
+		Handler:           NewRouter(cfg, logger, db, features...),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,

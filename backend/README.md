@@ -54,7 +54,16 @@ The API reads environment variables only; the Makefile loads `.env` for local us
 |------------|---------------------------------------------------------|
 | `/healthz` | Liveness: the process is up                             |
 | `/readyz`  | Readiness: the database answers (503 otherwise)         |
-| `/api/v1`  | Mount point for features (empty so far)                 |
+| `/api/v1`  | Features, below                                         |
+
+| Endpoint                           | Purpose                                  |
+|------------------------------------|------------------------------------------|
+| `POST /api/v1/auth/login`          | `email`, `password`; sets the session cookie |
+| `POST /api/v1/auth/logout`         | Ends the session                         |
+| `GET /api/v1/auth/me`              | The signed-in artist                     |
+| `POST /api/v1/auth/password`       | `token` from an emailed link, `password` |
+
+Browsers reach these through the web app, so the session cookie is first-party.
 
 Errors are returned as `application/problem+json` (RFC 9457). Every response
 carries an `X-Request-Id` that also appears in the logs.
@@ -65,7 +74,7 @@ carries an `X-Request-Id` that also appears in the logs.
 cmd/api                  API entrypoint
 cmd/artist               account management: create
 cmd/migrate              migration runner: up | down | status
-internal/auth            artist accounts
+internal/auth            artist accounts, sessions and passwords
 internal/config          environment configuration
 internal/email           SMTP sending and the outbox worker
 internal/httpx           JSON, errors and request IDs

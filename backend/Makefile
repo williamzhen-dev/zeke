@@ -32,8 +32,9 @@ lint: ## Run golangci-lint
 fmt: ## Format code
 	$(GOLANGCI_LINT) fmt
 
-deadcode: ## Fail on unreachable functions
-	@out="$$($(DEADCODE) -test ./...)" || exit 1; \
+deadcode: ## Fail on functions no command can reach
+	@out="$$($(DEADCODE) ./...)" || exit 1; \
+	out="$$(printf '%s' "$$out" | grep -v '^internal/database/dbtest/' || true)"; \
 	if [ -n "$$out" ]; then echo "$$out"; exit 1; fi
 
 check: lint test-short deadcode ## Fast checks to run before finishing a change

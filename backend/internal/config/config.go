@@ -26,7 +26,7 @@ type Config struct {
 	DatabaseURL        string     `env:"DATABASE_URL,required,notEmpty"`
 	DBMaxConns         int32      `env:"DB_MAX_CONNS" envDefault:"10"`
 	CORSAllowedOrigins []string   `env:"CORS_ALLOWED_ORIGINS" envSeparator:","`
-	// WebURL is the web app's origin, used in emailed links.
+	// WebURL is the web app's origin, used in emailed links and CSRF checks.
 	WebURL       string `env:"WEB_URL" envDefault:"http://localhost:3000"`
 	EmailFrom    string `env:"EMAIL_FROM" envDefault:"Zeke <no-reply@localhost>"`
 	SMTPHost     string `env:"SMTP_HOST" envDefault:"localhost"`
