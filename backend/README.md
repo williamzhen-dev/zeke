@@ -25,7 +25,8 @@ make artist-create name="Ann Lee" email=ann@example.com
 ```
 
 They are emailed a link to set a password (locally, read it at
-http://localhost:8026). It lasts 7 days.
+http://localhost:8026). It lasts 7 days; after that, "Forgot password" sends a
+new one.
 
 Run `make check` before pushing, and `make help` for all targets.
 
@@ -47,6 +48,7 @@ The API reads environment variables only; the Makefile loads `.env` for local us
 | `SMTP_PORT`            | `1026`        | 465 and 2465 use TLS from the start          |
 | `SMTP_USERNAME`        | none          | Required in production; TLS is then enforced |
 | `SMTP_PASSWORD`        | none          | Required in production                       |
+| `TRUSTED_PROXIES`      | none          | Comma-separated ranges whose `X-Forwarded-For` is believed; see [Client addresses](#client-addresses) |
 
 ## Endpoints
 
@@ -61,6 +63,7 @@ The API reads environment variables only; the Makefile loads `.env` for local us
 | `POST /api/v1/auth/login`          | `email`, `password`; sets the session cookie |
 | `POST /api/v1/auth/logout`         | Ends the session                         |
 | `GET /api/v1/auth/me`              | The signed-in artist                     |
+| `POST /api/v1/auth/password-reset` | `email`; always 202                      |
 | `POST /api/v1/auth/password`       | `token` from an emailed link, `password` |
 
 Browsers reach these through the web app, so the session cookie is first-party.
@@ -111,6 +114,12 @@ Any SMTP provider works. For [Resend](https://resend.com), verify your sending
 domain, then set `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`,
 `SMTP_USERNAME=resend`, `SMTP_PASSWORD` to an API key and `EMAIL_FROM` to an
 address on that domain.
+
+### Client addresses
+
+Rate limits are per caller. Set `TRUSTED_PROXIES` to the addresses of the web
+server and any load balancer in front of it. If it is missing, every visitor
+appears to be the web server and shares its limits.
 
 ### Shutdown
 
