@@ -36,6 +36,18 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	ctx := r.Context()
+	ip := clientNetwork(ctx)
+	// IP first: a blocked address must not go on using up the email's allowance.
+	if err := s.allow(ctx, w, loginPerIP, ip); err != nil {
+		return err
+	}
+	if err := s.allow(ctx, w, loginPerEmailIP, email, ip); err != nil {
+		return err
+	}
+	if err := s.allow(ctx, w, loginPerEmail, email); err != nil {
+		return err
+	}
+
 	artist, err := s.q.GetArtistByEmail(ctx, email)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("find artist: %w", err)
@@ -64,6 +76,9 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) error {
 	if created == 0 {
 		return rejected
 	}
+	if err := s.q.ClearRateLimit(ctx, rateKey(loginPerEmailIP, []string{email, ip})); err != nil {
+		return fmt.Errorf("clear rate limit: %w", err)
+	}
 	s.setSessionCookie(w, token, sessionLifetime)
 	return httpx.WriteJSON(w, http.StatusOK, Artist{ID: artist.ID, Name: artist.Name, Email: artist.Email})
 }
@@ -87,6 +102,33 @@ func (s *Service) me(w http.ResponseWriter, r *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, artist)
 }
 
+func (s *Service) requestReset(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		return err
+	}
+	email := normalizeEmail(body.Email)
+	if email == "" || len(email) > maxEmailLen {
+		return httpx.NewError(http.StatusUnprocessableEntity, "enter an email address")
+	}
+	ctx := r.Context()
+	if err := s.allow(ctx, w, resetPerIP, clientNetwork(ctx)); err != nil {
+		return err
+	}
+	if err := s.allow(ctx, w, resetPerEmail, email); err != nil {
+		return err
+	}
+	if err := s.q.EnqueueEmailByAddress(ctx, sqlc.EnqueueEmailByAddressParams{
+		Kind: kindPasswordReset, Email: email, Now: s.now(),
+	}); err != nil {
+		return fmt.Errorf("queue reset email: %w", err)
+	}
+	w.WriteHeader(http.StatusAccepted)
+	return nil
+}
+
 func (s *Service) setPassword(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		Token    string `json:"token"`
@@ -96,6 +138,9 @@ func (s *Service) setPassword(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx := r.Context()
+	if err := s.allow(ctx, w, passwordPerIP, clientNetwork(ctx)); err != nil {
+		return err
+	}
 	if err := s.checkNewPassword(ctx, body.Password); err != nil {
 		return err
 	}

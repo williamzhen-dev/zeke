@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"strings"
 
@@ -33,6 +34,8 @@ type Config struct {
 	SMTPPort     int    `env:"SMTP_PORT" envDefault:"1026"`
 	SMTPUsername string `env:"SMTP_USERNAME"`
 	SMTPPassword string `env:"SMTP_PASSWORD"`
+	// TrustedProxies are the ranges whose X-Forwarded-For is believed.
+	TrustedProxies []string `env:"TRUSTED_PROXIES" envSeparator:","`
 }
 
 // Load reads the configuration from the process environment.
@@ -58,6 +61,11 @@ func (c Config) validate() error {
 	for _, origin := range c.CORSAllowedOrigins {
 		if !validOrigin(origin) {
 			errs = append(errs, fmt.Errorf("CORS_ALLOWED_ORIGINS: %q is not an origin such as https://example.com", origin))
+		}
+	}
+	for _, prefix := range c.TrustedProxies {
+		if _, err := netip.ParsePrefix(prefix); err != nil {
+			errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %q is not a range such as 10.0.0.0/8", prefix))
 		}
 	}
 	errs = append(errs, c.validateEmail()...)

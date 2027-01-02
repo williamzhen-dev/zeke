@@ -17,6 +17,11 @@ import (
 func NewRouter(cfg config.Config, logger *slog.Logger, db Pinger, features ...func(chi.Router)) *chi.Mux {
 	r := chi.NewRouter()
 
+	// The connection's address, unless a trusted proxy reports the caller's.
+	r.Use(middleware.ClientIPFromRemoteAddr)
+	if len(cfg.TrustedProxies) > 0 {
+		r.Use(middleware.ClientIPFromXFF(cfg.TrustedProxies...))
+	}
 	r.Use(
 		httpx.RequestID,
 		logRequests(logger),

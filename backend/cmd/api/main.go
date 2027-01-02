@@ -59,12 +59,13 @@ func run() error {
 		Outbox: queries, Compose: accounts.ComposeEmail, Sender: sender, Logger: logger, Now: time.Now,
 	}
 
-	// The worker stops, and is waited for, before the pool closes.
+	// Background work stops, and is waited for, before the pool closes.
 	ctx, cancel := context.WithCancel(ctx)
 	var background sync.WaitGroup
 	defer background.Wait()
 	defer cancel()
 	background.Go(func() { worker.Run(ctx) })
+	background.Go(func() { accounts.RunCleanup(ctx) })
 
 	return server.Run(ctx, logger, server.New(cfg, logger, queries, accounts.Routes))
 }

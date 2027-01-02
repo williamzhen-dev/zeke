@@ -29,6 +29,7 @@ import (
 
 const (
 	webURL     = "https://zeke.example.com"
+	proxyAddr  = "10.0.0.1:5000"
 	address    = "ann@example.com"
 	passphrase = "correct horse battery staple"
 	leaked     = "password-password-password"
@@ -84,7 +85,7 @@ type harness struct {
 
 func newHarness(t *testing.T, pool *pgxpool.Pool, production bool) *harness {
 	t.Helper()
-	if _, err := pool.Exec(t.Context(), "TRUNCATE artists CASCADE"); err != nil {
+	if _, err := pool.Exec(t.Context(), "TRUNCATE artists, rate_limits CASCADE"); err != nil {
 		t.Fatal(err)
 	}
 	h := &harness{t: t, pool: pool, mail: &outbox{}, logs: &syncBuffer{}}
@@ -108,7 +109,8 @@ func newHarness(t *testing.T, pool *pgxpool.Pool, production bool) *harness {
 		Pool: pool, Logger: logger, WebURL: webURL, Production: production,
 		Now: h.now, BreachURL: breaches.URL + "/",
 	})
-	h.router = server.NewRouter(config.Config{}, logger, sqlc.New(pool), h.service.Routes)
+	h.router = server.NewRouter(config.Config{TrustedProxies: []string{"10.0.0.1/32"}},
+		logger, sqlc.New(pool), h.service.Routes)
 	h.worker = &email.Worker{
 		Outbox: sqlc.New(pool), Compose: h.service.ComposeEmail, Sender: h.mail, Logger: logger, Now: h.now,
 	}
@@ -122,7 +124,10 @@ func (h *harness) advance(d time.Duration) { h.skew.Add(int64(d)) }
 type request struct {
 	method, path, body string
 	cookie             *http.Cookie
-	headers            map[string]string
+	// ip is the caller as reported by the trusted proxy.
+	ip      string
+	peer    string
+	headers map[string]string
 }
 
 func (h *harness) do(req request) *httptest.ResponseRecorder {
@@ -136,6 +141,13 @@ func (h *harness) do(req request) *httptest.ResponseRecorder {
 	}
 	r := httptest.NewRequestWithContext(context.Background(), req.method, "/api/v1/auth/"+req.path, body)
 	r.Header.Set("Content-Type", "application/json")
+	r.RemoteAddr = proxyAddr
+	if req.peer != "" {
+		r.RemoteAddr = req.peer
+	}
+	if req.ip != "" {
+		r.Header.Set("X-Forwarded-For", req.ip)
+	}
 	for key, value := range req.headers {
 		r.Header.Set(key, value)
 	}
@@ -147,9 +159,14 @@ func (h *harness) do(req request) *httptest.ResponseRecorder {
 	return rec
 }
 
-func (h *harness) login(email, password string) *httptest.ResponseRecorder {
+func (h *harness) login(email, password, ip string) *httptest.ResponseRecorder {
 	h.t.Helper()
-	return h.do(request{path: "login", body: fmt.Sprintf(`{"email":%q,"password":%q}`, email, password)})
+	return h.do(request{path: "login", ip: ip, body: fmt.Sprintf(`{"email":%q,"password":%q}`, email, password)})
+}
+
+func (h *harness) reset(email, ip string) *httptest.ResponseRecorder {
+	h.t.Helper()
+	return h.do(request{path: "password-reset", ip: ip, body: fmt.Sprintf(`{"email":%q}`, email)})
 }
 
 func (h *harness) setPassword(token, password string) *httptest.ResponseRecorder {
@@ -210,7 +227,7 @@ func (h *harness) activeArtist() {
 
 func (h *harness) session() *http.Cookie {
 	h.t.Helper()
-	rec := h.login(address, passphrase)
+	rec := h.login(address, passphrase, "192.0.2.1")
 	h.expect(rec, http.StatusOK)
 	return rec.Result().Cookies()[0]
 }

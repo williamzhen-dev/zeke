@@ -14,7 +14,7 @@ func setEnv(t *testing.T, vars map[string]string) {
 	t.Helper()
 	for _, key := range []string{
 		"APP_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS",
-		"WEB_URL", "EMAIL_FROM", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
+		"WEB_URL", "EMAIL_FROM", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "TRUSTED_PROXIES",
 	} {
 		t.Setenv(key, "") // records the old value for restoration
 		if err := os.Unsetenv(key); err != nil {
@@ -83,6 +83,7 @@ func TestLoadInvalid(t *testing.T) {
 		"bad sender":            {"EMAIL_FROM", "nobody", "EMAIL_FROM"},
 		"SMTP port":             {"SMTP_PORT", "0", "SMTP_PORT"},
 		"username only":         {"SMTP_USERNAME", "resend", "SMTP_PASSWORD"},
+		"bad proxy range":       {"TRUSTED_PROXIES", "10.0.0.1", "TRUSTED_PROXIES"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

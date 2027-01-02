@@ -77,6 +77,7 @@ func (s *Service) Routes(r chi.Router) {
 		r.Use(csrf.Handler)
 		r.Post("/login", httpx.Handler(s.logger, s.login))
 		r.Post("/logout", httpx.Handler(s.logger, s.logout))
+		r.Post("/password-reset", httpx.Handler(s.logger, s.requestReset))
 		r.Post("/password", httpx.Handler(s.logger, s.setPassword))
 		r.With(s.RequireArtist).Get("/me", httpx.Handler(s.logger, s.me))
 	})
