@@ -23,6 +23,7 @@ sends and cross-artist access.
 ## Code
 
 - Features go in `internal/<feature>/` and mount in `internal/server/routes.go`.
+- Queue email through the outbox; `email.Worker` sends it.
 - Handlers use `httpx.Handler`, `DecodeJSON`, `WriteJSON` and `httpx.Error`.
   Never expose internal errors. Pass the request context to every database and
   network call.

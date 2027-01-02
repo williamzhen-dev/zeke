@@ -11,10 +11,21 @@ through `go run`, so the first use of each takes a while to compile.
 
 ```sh
 cp .env.example .env
-make db-up        # Postgres 18 on localhost:5433
+make db-up        # Postgres 18 on localhost:5433, Mailpit on localhost:8026
 make migrate-up
 make dev          # http://localhost:8080
 ```
+
+## Artists
+
+There is no registration. With the API running, invite an artist:
+
+```sh
+make artist-create name="Ann Lee" email=ann@example.com
+```
+
+They are emailed a link to set a password (locally, read it at
+http://localhost:8026). It lasts 7 days.
 
 Run `make check` before pushing, and `make help` for all targets.
 
@@ -30,6 +41,12 @@ The API reads environment variables only; the Makefile loads `.env` for local us
 | `LOG_LEVEL`            | `info`        | `debug`, `info`, `warn`, `error`             |
 | `DB_MAX_CONNS`         | `10`          |                                              |
 | `CORS_ALLOWED_ORIGINS` | none          | Comma-separated exact origins; no wildcards  |
+| `WEB_URL`              | `http://localhost:3000` | Origin of the web app, used in emailed links; `https` in production |
+| `EMAIL_FROM`           | `Zeke <no-reply@localhost>` | Must be set in production            |
+| `SMTP_HOST`            | `localhost`   |                                              |
+| `SMTP_PORT`            | `1026`        | 465 and 2465 use TLS from the start          |
+| `SMTP_USERNAME`        | none          | Required in production; TLS is then enforced |
+| `SMTP_PASSWORD`        | none          | Required in production                       |
 
 ## Endpoints
 
@@ -46,8 +63,11 @@ carries an `X-Request-Id` that also appears in the logs.
 
 ```
 cmd/api                  API entrypoint
+cmd/artist               account management: create
 cmd/migrate              migration runner: up | down | status
+internal/auth            artist accounts
 internal/config          environment configuration
+internal/email           SMTP sending and the outbox worker
 internal/httpx           JSON, errors and request IDs
 internal/server          HTTP server, middleware and routes
 internal/database        connection pool, migrations, queries, sqlc output
@@ -65,7 +85,7 @@ Put each new feature in `internal/<feature>/` and mount its router in
 
 ## Deployment
 
-The image holds two binaries. Run `/migrate up` once per release, before
+The image holds `/api`, `/migrate` and `/artist`. Run `/migrate up` once per release, before
 starting the new `/api`; the API never migrates on startup.
 
 ```sh
@@ -75,6 +95,13 @@ docker run -p 8080:8080 -e DATABASE_URL=... zeke-api
 ```
 
 HTTPS is expected to terminate at a proxy or platform load balancer in front.
+
+### Email
+
+Any SMTP provider works. For [Resend](https://resend.com), verify your sending
+domain, then set `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`,
+`SMTP_USERNAME=resend`, `SMTP_PASSWORD` to an API key and `EMAIL_FROM` to an
+address on that domain.
 
 ### Shutdown
 

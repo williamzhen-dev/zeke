@@ -10,7 +10,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/...
 
 FROM gcr.io/distroless/static-debian13:nonroot
-COPY --from=build /out/api /out/migrate /
+COPY --from=build /out/api /out/artist /out/migrate /
 ENV APP_ENV=production
 EXPOSE 8080
 USER nonroot:nonroot

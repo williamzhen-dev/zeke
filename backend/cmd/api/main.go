@@ -8,11 +8,15 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
+	"time"
 
+	"zeke/backend/internal/auth"
 	"zeke/backend/internal/config"
 	"zeke/backend/internal/database"
 	"zeke/backend/internal/database/sqlc"
+	"zeke/backend/internal/email"
 	"zeke/backend/internal/server"
 )
 
@@ -40,7 +44,27 @@ func run() error {
 	}
 	defer pool.Close()
 
-	return server.Run(ctx, logger, server.New(cfg, logger, sqlc.New(pool)))
+	sender, err := email.NewSMTP(email.SMTPConfig{
+		Host: cfg.SMTPHost, Port: cfg.SMTPPort,
+		Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.EmailFrom,
+	})
+	if err != nil {
+		return err
+	}
+	queries := sqlc.New(pool)
+	accounts := auth.New(auth.Options{Pool: pool, WebURL: cfg.WebURL})
+	worker := &email.Worker{
+		Outbox: queries, Compose: accounts.ComposeEmail, Sender: sender, Logger: logger, Now: time.Now,
+	}
+
+	// The worker stops, and is waited for, before the pool closes.
+	ctx, cancel := context.WithCancel(ctx)
+	var background sync.WaitGroup
+	defer background.Wait()
+	defer cancel()
+	background.Go(func() { worker.Run(ctx) })
+
+	return server.Run(ctx, logger, server.New(cfg, logger, queries))
 }
 
 func newLogger(w io.Writer, cfg config.Config) *slog.Logger {
