@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+// The content security policy forbids eval, which Zod would otherwise probe for.
+z.config({ jitless: true })
+
 /** Keep in step with the password rule in the API, which counts code points. */
 export const MIN_PASSWORD = 15
 const MAX_PASSWORD = 128
