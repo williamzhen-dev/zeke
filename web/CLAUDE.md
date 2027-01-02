@@ -7,6 +7,7 @@
 - API errors are `application/problem+json` (`title`, `status`, `detail`,
   `request_id`). Show `detail` when present and handle it in that one place.
 - Always show the time zone with appointment times.
+- Add UI components with `pnpm dlx shadcn-vue@latest add <name>`.
 - Component tests use `mountSuspended` from `@nuxt/test-utils/runtime`. Test
   behaviour a user would notice, starting with the inquiry form and scheduling
   flow.
